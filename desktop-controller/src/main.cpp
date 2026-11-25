@@ -12,7 +12,7 @@ int main( ){
 	auto mainWindow = ofCreateWindow(settings);
 
 	// settings / camera control window
-	settings.setSize(420, 560);
+	settings.setSize(480, 720);
 	settings.setPosition(glm::vec2(1360, 60));
 	settings.resizable = false;
 	settings.title = "Settings";
@@ -22,6 +22,9 @@ int main( ){
 	auto app = std::make_shared<ofApp>();
 	ofAddListener(settingsWindow->events().draw, app.get(), &ofApp::drawSettings);
 	ofAddListener(settingsWindow->events().mousePressed, app.get(), &ofApp::mousePressedSettings);
+	ofAddListener(settingsWindow->events().keyPressed, app.get(), &ofApp::keyPressedSettings);
+	ofAddListener(settingsWindow->events().mouseDragged, app.get(), &ofApp::mouseDraggedSettings);
+	ofAddListener(settingsWindow->events().mouseReleased, app.get(), &ofApp::mouseReleasedSettings);
 
 	ofRunApp(mainWindow, app);
 	ofRunMainLoop();

@@ -1,4 +1,5 @@
 #include "ofApp.h"
+#include "ofAppGLFWWindow.h"
 #include <vector>
 #include <string>
 #include <iostream>
@@ -135,6 +136,7 @@ void ofApp::setup(){
     }
 
     showLabels = false;
+    ofSetEscapeQuitsApp(false); // ESC is used to cancel text edits in settings
     loadSettings();
     reconcileCameras();
     saveSettings(); // write current state so newly found cameras appear in the file
@@ -153,6 +155,7 @@ void ofApp::loadSettings(){
     }
     ofJson json = ofLoadJson(kSettingsFile);
     layoutColumns = json.value("layoutColumns", 0);
+    drawFillMode = json.value("fillMode", 1);
     if (json.contains("cameras") && json["cameras"].is_array()) {
         // The file's array order is the display order. Duplicate device names
         // are common (several identical webcams), so match name+index first,
@@ -181,6 +184,13 @@ void ofApp::loadSettings(){
             v.bEnabled = cam.value("enabled", v.bEnabled) && v.bAvailable;
             v.bUseForCV = cam.value("cv", v.bUseForCV);
             v.bShowName = cam.value("showName", v.bShowName);
+            v.rotationDegrees = cam.value("rotation", 0.0f);
+            if (v.supportsFocus() && cam.contains("autofocus")) {
+                v.bAutoFocus = cam.value("autofocus", true);
+                v.focusValue = cam.value("focus", v.focusValue);
+                v.bFocusSettingKnown = true;
+                v.applyFocus(); // also re-applied when the stream starts
+            }
         }
         // newly connected cameras that aren't in the file go to the end
         for (size_t i = 0; i < videos.size(); i++) {
@@ -193,6 +203,7 @@ void ofApp::loadSettings(){
 void ofApp::saveSettings(){
     ofJson json;
     json["layoutColumns"] = layoutColumns;
+    json["fillMode"] = drawFillMode;
     json["cameras"] = ofJson::array(); // array order == display order
     for (int i : displayOrder) {
         const auto& v = *videos[i];
@@ -202,6 +213,11 @@ void ofApp::saveSettings(){
         cam["enabled"] = v.bEnabled;
         cam["cv"] = v.bUseForCV;
         cam["showName"] = v.bShowName;
+        cam["rotation"] = v.rotationDegrees;
+        if (v.supportsFocus() && v.bFocusSettingKnown) {
+            cam["autofocus"] = v.bAutoFocus;
+            cam["focus"] = v.focusValue;
+        }
         json["cameras"].push_back(cam);
     }
     ofSavePrettyJson(kSettingsFile, json);
@@ -320,6 +336,18 @@ void ofApp::update(){
         camerasDirty = false;
         lastReconcileMillis = nowMillis;
         reconcileCameras();
+    }
+
+    // while autofocus is on, mirror the live lens position into the
+    // settings slider (cheap USB control read, twice a second)
+    if (nowMillis - lastFocusPollMillis > 500) {
+        lastFocusPollMillis = nowMillis;
+        for (auto& v : videos) {
+            if (v->supportsFocus() && v->bAutoFocus && v->isOpen() && draggingFocusCam < 0) {
+                int cur = 0;
+                if (v->uvc.getFocus(cur)) v->focusValue = cur;
+            }
+        }
     }
 
     // periodic per-camera delivery report, to make frame starvation visible
@@ -661,55 +689,87 @@ void ofApp::draw(){
 
     // VIDEO GRID
     // Lay enabled cameras out on a grid. layoutColumns == 0 picks a roughly
-    // square grid automatically; 1-4 forces that many columns.
+    // square grid automatically; 1-4 forces that many columns. A short last
+    // row gets wider cells so no background is left uncovered.
     std::vector<int> enabled = enabledCameraIndices();
     int n = (int)enabled.size();
     if (n > 0) {
         int cols = layoutColumns > 0 ? layoutColumns : (int)std::ceil(std::sqrt((double)n));
         cols = std::min(cols, n);
         int rows = (int)std::ceil((double)n / cols);
-        float cellW = (float)ofGetWidth() / cols;
         float cellH = (float)ofGetHeight() / rows;
+
+        // scissor works in framebuffer pixels; account for retina scale
+        int pixelScale = 1;
+        if (auto* glfwWin = dynamic_cast<ofAppGLFWWindow*>(ofGetCurrentWindow().get())) {
+            pixelScale = glfwWin->getPixelScreenCoordScale();
+        }
 
         for (int slot = 0; slot < n; slot++) {
             int i = enabled[slot];
             auto& v = *videos[i];
-            float cellX = (slot % cols) * cellW;
-            float cellY = (slot / cols) * cellH;
+            int row = slot / cols;
+            int col = slot % cols;
+            int itemsInRow = std::min(cols, n - row * cols);
+            float cellW = (float)ofGetWidth() / itemsInRow;
+            float cellX = col * cellW;
+            float cellY = row * cellH;
 
-            // fit the camera frame into the cell, preserving aspect ratio
-            float scale = std::min(cellW / v.camWidth, cellH / v.camHeight);
-            float drawW = v.camWidth * scale;
-            float drawH = v.camHeight * scale;
-            float drawX = cellX + (cellW - drawW) / 2;
-            float drawY = cellY + (cellH - drawH) / 2;
+            // rotation-aware scaling: the axis-aligned bounding box of the
+            // frame rotated by theta is (w|cos|+h|sin|) x (w|sin|+h|cos|)
+            float theta = ofDegToRad(v.rotationDegrees);
+            float ac = std::fabs(std::cos(theta));
+            float as = std::fabs(std::sin(theta));
+            float scale;
+            if (drawFillMode == 0) {
+                // fit: whole frame visible, letterboxed
+                scale = std::min(cellW / (v.camWidth * ac + v.camHeight * as),
+                                 cellH / (v.camWidth * as + v.camHeight * ac));
+            } else {
+                // fill: rotated frame covers the entire cell, overflow cropped
+                scale = std::max((cellW * ac + cellH * as) / v.camWidth,
+                                 (cellW * as + cellH * ac) / v.camHeight);
+            }
+
+            // clip to the cell so fill/rotation overflow can't bleed into
+            // neighboring cells (scissor origin is bottom-left)
+            glEnable(GL_SCISSOR_TEST);
+            glScissor((GLint)(cellX * pixelScale),
+                      (GLint)((ofGetHeight() - cellY - cellH) * pixelScale),
+                      (GLsizei)std::ceil(cellW * pixelScale),
+                      (GLsizei)std::ceil(cellH * pixelScale));
+
+            // everything inside this transform draws in camera pixel coords,
+            // rotated around the cell center
+            ofPushMatrix();
+            ofTranslate(cellX + cellW / 2, cellY + cellH / 2);
+            ofRotateDeg(v.rotationDegrees);
+            ofScale(scale, scale);
+            ofTranslate(-v.camWidth / 2.0f, -v.camHeight / 2.0f);
 
             if (v.isOpen() && v.hasTexture()) {
                 ofSetColor(255);
-                v.vidGrabber.draw(drawX, drawY, drawW, drawH);
+                v.vidGrabber.draw(0, 0, v.camWidth, v.camHeight);
             } else {
                 ofSetColor(20);
-                ofDrawRectangle(drawX, drawY, drawW, drawH);
+                ofDrawRectangle(0, 0, v.camWidth, v.camHeight);
             }
 
             if (v.bUseForCV && camCV[i]) {
                 auto& state = *camCV[i];
                 ofxCv::RectTracker& tracker = state.contourFinder.getTracker();
 
-                // motion overlay: draw the diff over the full camera cell with
-                // additive blending so its black background is transparent and
-                // only motion shows, tinted to stand out from the video
+                // motion overlay: draw the diff over the full camera frame
+                // with additive blending so its black background is
+                // transparent and only motion shows, tinted to stand out
                 if (state.diff.isAllocated()) {
                     ofEnableBlendMode(OF_BLENDMODE_ADD);
                     ofSetColor(255, 160, 0);
-                    state.diff.draw(drawX, drawY, drawW, drawH);
+                    state.diff.draw(0, 0, v.camWidth, v.camHeight);
                     ofEnableBlendMode(OF_BLENDMODE_ALPHA);
                 }
 
-                // contour overlay, scaled from camera space to cell space
-                ofPushMatrix();
-                ofTranslate(drawX, drawY);
-                ofScale(scale, scale);
+                // contour overlay (already in camera coords)
                 ofSetColor(255);
                 if(showLabels) {
                     state.contourFinder.draw();
@@ -748,8 +808,12 @@ void ofApp::draw(){
                         ofDrawBitmapString(msg, center.x + 20, center.y + 20);
                     }
                 }
-                ofPopMatrix();
             }
+
+            ofPopMatrix();
+            glDisable(GL_SCISSOR_TEST);
+
+            // status text and label draw unrotated, in screen space
 
             // camera not delivering frames: either another app holds it, or
             // too many cameras share one USB bus and this one lost bandwidth
@@ -765,7 +829,7 @@ void ofApp::draw(){
                     msg = "IN USE / FAILED TO OPEN";
                 }
                 ofSetColor(255);
-                ofDrawBitmapStringHighlight(msg, drawX + drawW / 2 - msg.size() * 4, drawY + drawH / 2,
+                ofDrawBitmapStringHighlight(msg, cellX + cellW / 2 - msg.size() * 4, cellY + cellH / 2,
                                             bg, ofColor(255));
             }
 
@@ -773,7 +837,7 @@ void ofApp::draw(){
             if (v.bShowName) {
                 ofSetColor(255);
                 std::string tag = "[" + std::to_string(v.camIndex) + "] " + v.deviceName + (v.bUseForCV ? "  (CV)" : "");
-                ofDrawBitmapStringHighlight(tag, drawX + 6, drawY + drawH - 8);
+                ofDrawBitmapStringHighlight(tag, cellX + 6, cellY + cellH - 8);
             }
         }
     } else {
@@ -839,6 +903,22 @@ void ofApp::drawSettings(ofEventArgs& args){
         ofDrawBitmapString(labels[b], r.x + (b == 0 ? 12 : 24), r.y + 17);
         uiHits.push_back({r, UIHit::LayoutButton, b});
     }
+    y += 26 + 24;
+
+    // ---- video scaling picker ----
+    ofSetColor(200);
+    ofDrawBitmapString("Video scaling", x, y);
+    y += 10;
+    const char* fillLabels[2] = {"Fit", "Fill"};
+    for (int b = 0; b < 2; b++) {
+        ofRectangle r(x + b * 64, y, 56, 26);
+        bool selected = (drawFillMode == b);
+        ofSetColor(selected ? ofColor(0, 140, 255) : ofColor(70));
+        ofDrawRectRounded(r, 4);
+        ofSetColor(255);
+        ofDrawBitmapString(fillLabels[b], r.x + 16, r.y + 17);
+        uiHits.push_back({r, UIHit::FillModeButton, b});
+    }
     y += 26 + 30;
 
     // ---- camera list ----
@@ -852,15 +932,19 @@ void ofApp::drawSettings(ofEventArgs& args){
     }
 
     float rowW = ofGetWidth() - 2 * x;
+    float rowY = y;
     for (size_t p = 0; p < displayOrder.size(); p++) {
         int i = displayOrder[p];
         auto& v = *videos[i];
-        float rowY = y + (float)p * 66;
+        bool focusRow = v.bAvailable && v.supportsFocus();
+        float rowH = focusRow ? 88 : 58;
+        if (p > 0) rowY += 8; // gap between rows
         float rowRight = x + rowW;
 
         // row background
         ofSetColor(v.bAvailable ? ofColor(50) : ofColor(42));
-        ofDrawRectRounded(x, rowY, rowW, 58, 4);
+        ofDrawRectRounded(x, rowY, rowW, rowH, 4);
+        float nextRowY = rowY + rowH;
 
         // name (truncated to fit)
         std::string name = "[" + std::to_string(v.camIndex) + "] " + v.deviceName;
@@ -884,6 +968,7 @@ void ofApp::drawSettings(ofEventArgs& args){
         if (!v.bAvailable) {
             ofSetColor(120);
             ofDrawBitmapString("unavailable", x + 10, rowY + 42);
+            rowY = nextRowY;
             continue;
         }
 
@@ -923,6 +1008,25 @@ void ofApp::drawSettings(ofEventArgs& args){
         ofDrawBitmapString("Name", nameBox.getRight() + 8, rowY + 41);
         uiHits.push_back({ofRectangle(nameBox.x, nameBox.y - 4, 70, 24), UIHit::ToggleName, i});
 
+        // rotation entry (degrees, click then type, Enter to apply)
+        bool editingRot = (editingRotationCam == i);
+        ofSetColor(220);
+        ofDrawBitmapString("Rot", x + 312, rowY + 41);
+        ofRectangle rotBox(x + 344, rowY + 26, 56, 20);
+        ofSetColor(editingRot ? ofColor(90, 90, 150) : ofColor(70));
+        ofDrawRectangle(rotBox);
+        ofSetColor(editingRot ? ofColor(255, 255, 160) : ofColor(230));
+        std::string rotText;
+        if (editingRot) {
+            rotText = rotationInput + "_";
+        } else if (std::fmod(v.rotationDegrees, 1.0f) == 0) {
+            rotText = ofToString((int)v.rotationDegrees);
+        } else {
+            rotText = ofToString(v.rotationDegrees, 1);
+        }
+        ofDrawBitmapString(rotText, rotBox.x + 5, rotBox.y + 14);
+        uiHits.push_back({rotBox, UIHit::RotationField, i});
+
         // live status: green = frames flowing, orange = open but starved,
         // yellow = opening, gray = closed; plus measured delivery rate
         std::string status;
@@ -942,43 +1046,197 @@ void ofApp::drawSettings(ofEventArgs& args){
         ofDrawCircle(rowRight - 44, rowY + 12, 5);
         ofSetColor(160);
         ofDrawBitmapString(status, rowRight - 44 - 12 - status.size() * 8, rowY + 17);
+
+        // focus: autofocus checkbox, then manual focus slider with -/+ steps
+        if (focusRow) {
+            float fy = rowY + 58;
+            ofRectangle afBox(x + 10, fy, 16, 16);
+            ofSetColor(70);
+            ofDrawRectangle(afBox);
+            if (v.bAutoFocus) {
+                ofSetColor(200, 120, 255);
+                ofDrawRectangle(afBox.x + 3, afBox.y + 3, 10, 10);
+            }
+            ofSetColor(220);
+            ofDrawBitmapString("Autofocus", afBox.getRight() + 8, fy + 13);
+            uiHits.push_back({ofRectangle(afBox.x, afBox.y - 4, 110, 24), UIHit::ToggleAutoFocus, i});
+
+            // manual focus is dimmed (but still usable — touching it turns
+            // autofocus off) while autofocus is on
+            bool manual = !v.bAutoFocus;
+            ofColor txt = manual ? ofColor(220) : ofColor(130);
+            int fmin = v.uvc.focusMin(), fmax = v.uvc.focusMax();
+            int fval = std::max(fmin, std::min(fmax, v.focusValue < 0 ? fmin : v.focusValue));
+
+            ofRectangle minus(x + 128, fy - 2, 20, 20);
+            ofRectangle slider(x + 154, fy + 4, 160, 8);
+            ofRectangle plus(x + 320, fy - 2, 20, 20);
+            ofSetColor(70);
+            ofDrawRectangle(minus);
+            ofDrawRectangle(plus);
+            ofSetColor(txt);
+            ofDrawBitmapString("-", minus.x + 6, minus.y + 14);
+            ofDrawBitmapString("+", plus.x + 6, plus.y + 14);
+
+            ofSetColor(70);
+            ofDrawRectRounded(slider, 3);
+            float t = (fmax > fmin) ? float(fval - fmin) / float(fmax - fmin) : 0;
+            ofSetColor(manual ? ofColor(200, 120, 255) : ofColor(110));
+            ofDrawRectRounded(slider.x, slider.y, slider.width * t, slider.height, 3);
+            ofDrawCircle(slider.x + slider.width * t, slider.getCenter().y, 7);
+
+            ofSetColor(txt);
+            ofDrawBitmapString(ofToString(fval), x + 348, fy + 13);
+
+            uiHits.push_back({minus, UIHit::FocusMinus, i});
+            uiHits.push_back({plus, UIHit::FocusPlus, i});
+            // generous vertical hit area so the thin bar is easy to grab
+            uiHits.push_back({ofRectangle(slider.x - 6, fy - 4, slider.width + 12, 24), UIHit::FocusSlider, i});
+            if (draggingFocusCam == i) draggingFocusRect = slider;
+        }
+        rowY = nextRowY;
     }
 
-    float footerY = y + (float)std::max<size_t>(displayOrder.size(), 1) * 66 + 20;
+    float footerY = (displayOrder.empty() ? y + 58 : rowY) + 20;
     ofSetColor(140);
     ofDrawBitmapString("All settings persist to bin/data/settings.json", x, footerY);
     ofDrawBitmapString("Orange dot = camera open but not sending frames", x, footerY + 16);
+    ofDrawBitmapString("Rot: click, type degrees, Enter applies, Esc cancels", x, footerY + 32);
+    ofDrawBitmapString("Focus: higher = closer. Moving it turns AF off", x, footerY + 48);
 }
 
 void ofApp::mousePressedSettings(ofMouseEventArgs& args){
+    const UIHit* found = nullptr;
     for (const auto& hit : uiHits) {
-        if (!hit.rect.inside(args.x, args.y)) continue;
-        switch (hit.action) {
-            case UIHit::LayoutButton:
-                layoutColumns = hit.value;
-                break;
-            case UIHit::ToggleEnabled:
-                videos[hit.value]->bEnabled = !videos[hit.value]->bEnabled;
-                videos[hit.value]->recycleAttempts = 0; // manual toggle re-arms retries
-                camerasDirty = true;
-                break;
-            case UIHit::ToggleCV:
-                videos[hit.value]->bUseForCV = !videos[hit.value]->bUseForCV;
-                camerasDirty = true;
-                break;
-            case UIHit::ToggleName:
-                videos[hit.value]->bShowName = !videos[hit.value]->bShowName;
-                break;
-            case UIHit::MoveUp:
-                std::swap(displayOrder[hit.value], displayOrder[hit.value - 1]);
-                break;
-            case UIHit::MoveDown:
-                std::swap(displayOrder[hit.value], displayOrder[hit.value + 1]);
-                break;
+        if (hit.rect.inside(args.x, args.y)) {
+            found = &hit;
+            break;
         }
-        saveSettings();
-        break;
     }
+
+    // clicking anywhere but the active rotation field commits the edit
+    if (editingRotationCam >= 0 &&
+        !(found && found->action == UIHit::RotationField && found->value == editingRotationCam)) {
+        commitRotationEdit();
+    }
+    if (!found) return;
+
+    switch (found->action) {
+        case UIHit::LayoutButton:
+            layoutColumns = found->value;
+            break;
+        case UIHit::FillModeButton:
+            drawFillMode = found->value;
+            break;
+        case UIHit::ToggleEnabled:
+            videos[found->value]->bEnabled = !videos[found->value]->bEnabled;
+            videos[found->value]->recycleAttempts = 0; // manual toggle re-arms retries
+            camerasDirty = true;
+            break;
+        case UIHit::ToggleCV:
+            videos[found->value]->bUseForCV = !videos[found->value]->bUseForCV;
+            camerasDirty = true;
+            break;
+        case UIHit::ToggleName:
+            videos[found->value]->bShowName = !videos[found->value]->bShowName;
+            break;
+        case UIHit::MoveUp:
+            std::swap(displayOrder[found->value], displayOrder[found->value - 1]);
+            break;
+        case UIHit::MoveDown:
+            std::swap(displayOrder[found->value], displayOrder[found->value + 1]);
+            break;
+        case UIHit::RotationField:
+            editingRotationCam = found->value;
+            rotationInput.clear();
+            return; // nothing to save until the edit is committed
+        case UIHit::ToggleAutoFocus: {
+            auto& v = *videos[found->value];
+            v.bAutoFocus = !v.bAutoFocus;
+            if (!v.bAutoFocus) {
+                // lock at wherever autofocus currently has the lens, so
+                // turning AF off doesn't visibly jump
+                int cur = 0;
+                if (v.uvc.getFocus(cur)) v.focusValue = cur;
+            }
+            v.bFocusSettingKnown = true;
+            v.applyFocus();
+            break;
+        }
+        case UIHit::FocusMinus:
+        case UIHit::FocusPlus: {
+            auto& v = *videos[found->value];
+            int base = v.focusValue;
+            if (v.bAutoFocus || base < 0) v.uvc.getFocus(base); // step from the live lens position
+            int step = v.uvc.focusStep() * (found->action == UIHit::FocusPlus ? 1 : -1);
+            setManualFocus(found->value, base + step);
+            break;
+        }
+        case UIHit::FocusSlider: {
+            // start a drag; the value is saved on release
+            draggingFocusCam = found->value;
+            draggingFocusRect = ofRectangle(found->rect.x + 6, found->rect.y, found->rect.width - 12, found->rect.height);
+            mouseDraggedSettings(args);
+            return;
+        }
+    }
+    saveSettings();
+}
+
+void ofApp::setManualFocus(int camIndex, int value){
+    auto& v = *videos[camIndex];
+    if (!v.supportsFocus()) return;
+    int fmin = v.uvc.focusMin(), fmax = v.uvc.focusMax(), step = v.uvc.focusStep();
+    value = std::max(fmin, std::min(fmax, value));
+    value = fmin + (int)std::lround((value - fmin) / (double)step) * step;
+    value = std::min(fmax, value);
+    v.bAutoFocus = false;
+    v.focusValue = value;
+    v.bFocusSettingKnown = true;
+    v.applyFocus();
+}
+
+void ofApp::mouseDraggedSettings(ofMouseEventArgs& args){
+    if (draggingFocusCam < 0 || draggingFocusRect.width <= 0) return;
+    auto& v = *videos[draggingFocusCam];
+    float t = ofClamp((args.x - draggingFocusRect.x) / draggingFocusRect.width, 0, 1);
+    int value = (int)std::lround(ofLerp(v.uvc.focusMin(), v.uvc.focusMax(), t));
+    if (value != v.focusValue || v.bAutoFocus) {
+        setManualFocus(draggingFocusCam, value);
+    }
+}
+
+void ofApp::mouseReleasedSettings(ofMouseEventArgs& args){
+    if (draggingFocusCam < 0) return;
+    draggingFocusCam = -1;
+    saveSettings();
+}
+
+void ofApp::keyPressedSettings(ofKeyEventArgs& args){
+    if (editingRotationCam < 0) return;
+    int key = args.key;
+    if (key == OF_KEY_RETURN || key == OF_KEY_TAB) {
+        commitRotationEdit();
+    } else if (key == OF_KEY_ESC) {
+        editingRotationCam = -1;
+        rotationInput.clear();
+    } else if (key == OF_KEY_BACKSPACE || key == OF_KEY_DEL) {
+        if (!rotationInput.empty()) rotationInput.pop_back();
+    } else if ((key >= '0' && key <= '9') || key == '-' || key == '.') {
+        if (rotationInput.size() < 7) rotationInput += (char)key;
+    }
+}
+
+void ofApp::commitRotationEdit(){
+    if (editingRotationCam < 0) return;
+    if (!rotationInput.empty() && rotationInput != "-" && rotationInput != "." && rotationInput != "-.") {
+        float deg = std::fmod(ofToFloat(rotationInput), 360.0f);
+        if (deg < 0) deg += 360.0f;
+        videos[editingRotationCam]->rotationDegrees = deg;
+        saveSettings();
+    }
+    editingRotationCam = -1;
+    rotationInput.clear();
 }
 
 //--------------------------------------------------------------
@@ -988,6 +1246,8 @@ void ofApp::keyPressed(int key){
         saveSettings();
     } else if (key == 'l') {
         showLabels = !showLabels;
+    } else if (key == 'f') {
+        ofToggleFullscreen();
     }
 }
 

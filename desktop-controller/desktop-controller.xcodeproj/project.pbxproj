@@ -6711,6 +6711,26 @@
 			"path": "hal",
 			"sourceTree": "<group>"
 		},
+		"A1C0FC0000000000000000A1": {
+			"fileEncoding": "4",
+			"isa": "PBXFileReference",
+			"lastKnownFileType": "sourcecode.c.h",
+			"name": "UVCCameraControl.h",
+			"path": "src/UVCCameraControl.h",
+			"sourceTree": "SOURCE_ROOT"
+		},
+		"A1C0FC0000000000000000A2": {
+			"fileEncoding": "4",
+			"isa": "PBXFileReference",
+			"lastKnownFileType": "sourcecode.cpp.objcpp",
+			"name": "UVCCameraControl.mm",
+			"path": "src/UVCCameraControl.mm",
+			"sourceTree": "SOURCE_ROOT"
+		},
+		"A1C0FC0000000000000000A3": {
+			"fileRef": "A1C0FC0000000000000000A2",
+			"isa": "PBXBuildFile"
+		},
 		"A1C37045-1BD9-4F4D-9E83-7D067D941B8B": {
 			"fileEncoding": "4",
 			"isa": "PBXFileReference",
@@ -9553,7 +9573,8 @@
 				"4A6A32B6-F1FB-4848-87A9-D1033895B110",
 				"56CA2FFF-3E7B-4DE9-9937-1029B3DA8575",
 				"DA90D0A1-D20A-401E-A367-0ADD55B96422",
-				"9ECC926D-EA93-438C-94AD-BCBE3B5D893A"
+				"9ECC926D-EA93-438C-94AD-BCBE3B5D893A",
+				"A1C0FC0000000000000000A3"
 			],
 			"isa": "PBXSourcesBuildPhase",
 			"runOnlyForDeploymentPostprocessing": "0"
@@ -9985,7 +10006,9 @@
 				"E4B69E1F0A3A1BDC003C02F2",
 				"F5FBF708-DA60-407B-9634-E6E2D08E4DDD",
 				"5D02F3CA-E9FC-4B50-84E6-4CB81816B468",
-				"50B56091-6088-4D01-BD22-59B2EAA2D94B"
+				"50B56091-6088-4D01-BD22-59B2EAA2D94B",
+				"A1C0FC0000000000000000A1",
+				"A1C0FC0000000000000000A2"
 			],
 			"isa": "PBXGroup",
 			"path": "src",

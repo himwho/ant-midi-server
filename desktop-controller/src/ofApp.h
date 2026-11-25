@@ -46,6 +46,9 @@ class ofApp : public ofBaseApp{
         // SETTINGS WINDOW (second GLFW window, see main.cpp)
         void drawSettings(ofEventArgs& args);
         void mousePressedSettings(ofMouseEventArgs& args);
+        void keyPressedSettings(ofKeyEventArgs& args);
+        void mouseDraggedSettings(ofMouseEventArgs& args);
+        void mouseReleasedSettings(ofMouseEventArgs& args);
 
         // SERIAL SETUP
         std::vector<ofSerial> devices;
@@ -110,20 +113,35 @@ class ofApp : public ofBaseApp{
         // LAYOUT / SETTINGS
         // 0 = auto grid, otherwise a fixed number of columns
         int layoutColumns = 0;
+        // 0 = fit (letterbox), 1 = fill (cover the cell, cropping overflow)
+        int drawFillMode = 1;
         void loadSettings();
         void saveSettings();
         std::vector<int> enabledCameraIndices() const;
 
+        // rotation text entry in the settings window
+        int editingRotationCam = -1; // camera index being edited, -1 = none
+        std::string rotationInput;
+        void commitRotationEdit();
+
         // settings window hit-testing (rebuilt every drawSettings frame)
         struct UIHit {
             ofRectangle rect;
-            enum Action { LayoutButton, ToggleEnabled, ToggleCV, ToggleName, MoveUp, MoveDown } action;
-            int value = 0; // layout columns, camera index, or display-order position
+            enum Action { LayoutButton, FillModeButton, ToggleEnabled, ToggleCV, ToggleName,
+                          MoveUp, MoveDown, RotationField,
+                          ToggleAutoFocus, FocusMinus, FocusPlus, FocusSlider } action;
+            int value = 0; // layout columns, fill mode, camera index, or order position
         };
         std::vector<UIHit> uiHits;
+        // manual focus slider drag in the settings window
+        int draggingFocusCam = -1; // camera index, -1 = none
+        ofRectangle draggingFocusRect;
+        void setManualFocus(int camIndex, int value);
+
         bool camerasDirty = false; // set by settings clicks, applied in update()
         uint64_t lastReconcileMillis = 0;
         uint64_t lastFpsLogMillis = 0;
+        uint64_t lastFocusPollMillis = 0;
     
         // LOG SETUP
         void writeToLog(int deviceID);

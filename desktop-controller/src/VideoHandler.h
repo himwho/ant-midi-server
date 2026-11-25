@@ -10,6 +10,7 @@
 
 #include "ofMain.h"
 #include "ofVideoGrabber.h"
+#include "UVCCameraControl.h"
 #include <atomic>
 #include <thread>
 #include <mutex>
@@ -39,6 +40,14 @@ public:
     bool bEnabled = false;   // user setting: capture + draw this camera
     bool bUseForCV = false;  // user setting: run the CV pipeline on this camera
     bool bShowName = true;   // user setting: draw the name label in the main UI
+    float rotationDegrees = 0; // user setting: rotate the drawn image (degrees CW)
+
+    // Focus, via direct UVC requests (AVFoundation can't set focus distance
+    // on macOS). Only used when uvc.supportsFocus().
+    UVCCameraControl uvc;
+    bool bAutoFocus = true; // user setting
+    int focusValue = -1;    // user setting: manual focus position, -1 = unset
+    bool bFocusSettingKnown = false; // true once loaded from settings or set by the user
 
     std::atomic<uint64_t> lastFrameMillis { 0 }; // last frame delivery time
     float measuredFps = 0; // actual received frame rate (GL thread only)
@@ -63,6 +72,23 @@ public:
         this->camWidth = width;
         this->camHeight = height;
         this->bAvailable = available;
+        if (available && uvc.open(camIndex) && uvc.supportsFocus()) {
+            bool af = true;
+            if (uvc.getAutoFocus(af)) bAutoFocus = af;
+            int f = 0;
+            if (uvc.getFocus(f)) focusValue = f;
+        }
+    }
+
+    bool supportsFocus() const { return uvc.supportsFocus(); }
+
+    // Push the focus settings to the camera. Call from the GL thread.
+    void applyFocus(){
+        if (!uvc.supportsFocus() || !bFocusSettingKnown) return;
+        uvc.setAutoFocus(bAutoFocus);
+        if (!bAutoFocus && focusValue >= 0) {
+            uvc.setFocus(focusValue);
+        }
     }
 
     bool isOpen() const { return state.load() == State::Open; }
@@ -118,6 +144,7 @@ public:
             vidGrabber.close();
         }
         state.store(State::Closed);
+        bFocusAppliedSinceOpen = false;
         measuredFps = 0;
         frameCounter = 0;
     }
@@ -133,6 +160,12 @@ public:
         if (vidGrabber.isFrameNew()) {
             lastFrameMillis = now;
             frameCounter++;
+            // starting a stream can reset the camera's focus mode, so
+            // re-apply the user's focus settings once frames are flowing
+            if (!bFocusAppliedSinceOpen) {
+                bFocusAppliedSinceOpen = true;
+                applyFocus();
+            }
             recycleAttempts = 0; // camera is healthy again
         }
         if (now - fpsWindowStart >= 2000) {
@@ -153,6 +186,7 @@ private:
     std::thread worker;
     int frameCounter = 0;
     uint64_t fpsWindowStart = 0;
+    bool bFocusAppliedSinceOpen = false;
 
     void joinWorker(){
         if (worker.joinable()) {
