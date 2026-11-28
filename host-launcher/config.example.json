@@ -1,13 +1,13 @@
 {
   "site_url": "https://auntcolony.com/",
-  "midi_output": "IAC Driver",
-  "browser": "Google Chrome",
-  "desktop_app": "",
-  "logic_project": "",
+  "midi_output": "IAC Driver Bus 1",
+  "browser": "Brave Browser",
+  "desktop_app": "/Volumes/git/ant-midi-server/desktop-controller/bin/desktop-controllerDebug.app",
+  "logic_project": "~/Library/CloudStorage/Dropbox/Work/DesignCreateRecord/ANTFARM/AntPlayer.logicx",
   "obs": {
-    "capture_input": "",
+    "capture_input": "Desktop Controller",
     "capture_mode": "window",
     "start_stream": true,
-    "overlay_url": ""
+    "overlay_url": "https://auntcolony.com/overlay"
   }
 }

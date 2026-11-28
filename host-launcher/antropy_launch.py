@@ -256,6 +256,8 @@ def browser_tabs(browser):
     """[(window index, tab index, url, title)] for a Chromium-family browser."""
     script = '''
     set out to ""
+    -- inside a Chromium tell block `tab` means the browser's tab class, not a tab character
+    set TB to ASCII character 9
     tell application "%s"
       set wi to 0
       repeat with w in windows
@@ -263,7 +265,7 @@ def browser_tabs(browser):
         set ti to 0
         repeat with t in tabs of w
           set ti to ti + 1
-          set out to out & wi & tab & ti & tab & (URL of t) & tab & (title of t) & linefeed
+          set out to out & wi & TB & ti & TB & (URL of t) & TB & (title of t) & linefeed
         end repeat
       end repeat
     end tell
