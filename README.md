@@ -56,6 +56,14 @@ The server will start on port 3000 and listen for OSC messages on port 9998.
 - Security dashboard: `security.html`
 - Client scripts: `public/js/`
 
+### Look and feel
+
+`public/css/antropy.css` and `public/js/antropy-parts.js` hold the shared visual
+system used by the main page and the stream overlay: the housing (corrugated
+hoses, ports, plates) and the instrument (grille, tuning scale, lamps, punched
+tape). The instrument only reacts to socket events (`osc`, `hash`); nothing is
+animated without data. `host-launcher/` brings the streaming host up.
+
 ### File Structure
 
 ```
@@ -77,6 +85,7 @@ The server will start on port 3000 and listen for OSC messages on port 9998.
 
 - `GET /` - Main dashboard
 - `GET /security` - Security dashboard
+- `GET /overlay` - 1920x1080 stream overlay for OBS (browser source); `?demo=1` for made-up notes
 - `GET /public/*` - Static assets
 
 ## Socket.io Events

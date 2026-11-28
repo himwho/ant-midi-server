@@ -52,163 +52,111 @@
                         ██
 
 -->
-  <link rel="stylesheet" type="text/css" href="public/css/main.css">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bulma@0.9.0/css/bulma.min.css">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..600&family=Doto:wght@400..900&display=swap">
+  <link rel="stylesheet" href="public/css/antropy.css">
 </head>
 
-<body>
-  <!-- Main Content Area -->
-  <div id="app">
-    <!-- MIDI Control Drawer -->
-    <div id="midi-drawer" class="midi-drawer" :class="{ 'open': drawerOpen }">
-      <div class="drawer-header">
-        <h2 class="drawer-title">🎛️ MIDI Controls</h2>
-        <button class="drawer-toggle" @click="drawerOpen = !drawerOpen">
-          <span v-if="drawerOpen">×</span>
-          <span v-else>☰</span>
-        </button>
-      </div>
-      
-      <div class="drawer-content">
-        <!-- MIDI Output Selection -->
-        <div class="field">
-          <label class="label">MIDI Output</label>
-          <div class="control">
-            <div class="select is-fullwidth">
-              <select v-on:change='onOutputChange' v-model='midiOutIndex'>
-                <option value="-1">Select Output</option>
-                <option v-for='name, i in outputList' v-bind:value='i'>{{ name }}</option>
-                <option value='synth'>Web Synth</option>
-              </select>
-            </div>
+<body class="site ant-face">
+  <div id="app" class="site-wrap">
+    <header class="site-head">
+      <h1 class="ant-mark">aunt colony</h1>
+      <a href="/security">Entropy and encryption</a>
+    </header>
+
+    <main class="site-main">
+      <div class="site-stage">
+        <div class="player" key="player" ref="player" v-if="!relayMode">
+          <div class="player-screen">
+            <iframe
+              title="Live video of the ant colony on Twitch"
+              src="https://player.twitch.tv/?channel=auntcolony&parent=localhost&parent=auntcolony.com&parent=www.auntcolony.com&parent=please.nyc&parent=www.please.nyc&muted=true"
+              allowfullscreen>
+            </iframe>
           </div>
         </div>
+        <div class="relay-note" key="relay" v-if="relayMode">
+          <p>Relay mode. The video is off to save resources; notes still go to the MIDI output you pick.</p>
+          <button type="button" @click="disableRelayMode">Show the video</button>
+        </div>
 
-        <!-- MIDI Messages Table -->
-        <div class="midi-messages-section">
-          <h3 class="subtitle is-6">Recent Messages</h3>
-          <div class="table-container">
-            <table class="table is-fullwidth is-narrow midi-messages-table">
-              <thead>
-                <tr>
-                  <th>Ch</th>
-                  <th>Command</th>
-                  <th>Value</th>
-                </tr>
-              </thead>
-              <tbody name="list" is="transition-group">
-                <template v-for='message in messages'>
-                  <tr v-bind:key="message.id" class="list-item">
-                    <td>{{ getChannel(message) }}</td>
-                    <td>{{ getCommand(message) }}</td>
-                    <td>{{ getNote(message) }}</td>
-                  </tr>
-                </template>
-              </tbody>
-            </table>
-          </div>
+        <div class="site-group">
+          <div class="ant-label">notes sounding</div>
+          <div class="ant-part" key="scale" ref="scale"></div>
+        </div>
+        <p class="site-lede">Carpenter ants walk past light sensors in their nest. Every crossing becomes a MIDI note, and you can play those notes on your own synth.</p>
+      </div>
+
+      <div class="site-side">
+        <div class="site-group">
+          <label class="ant-label" for="midi-out">send the notes to</label>
+          <select id="midi-out" v-on:change='onOutputChange' v-model='midiOutIndex'>
+            <option value="-1">Nothing yet</option>
+            <option v-for='name, i in outputList' v-bind:value='i'>{{ name }}</option>
+            <option value='synth'>Web synth</option>
+          </select>
         </div>
 
         <!-- Web Synth Controls -->
-        <div class="synth-controls" v-if='midiOutIndex === "synth"'>
-          <h3 class="subtitle is-6">Web Synth</h3>
-          <div class="synth-panels">
-            <!-- ADSR Controls -->
-            <div class="synth-panel">
-              <h4 class="subtitle is-7">ADSR Envelope</h4>
-              <div class="field">
-                <label class="label is-small">Attack: {{ synthAttack }}</label>
-                <div class="control">
-                  <input class="slider is-fullwidth" type="range" v-model.number='synthAttack' min="0" max="2" step=".2"
-                    v-on:input="attackActive = true" v-on:mouseup="attackActive = false">
-                </div>
-              </div>
-              <div class="field">
-                <label class="label is-small">Decay: {{ synthDecay }}</label>
-                <div class="control">
-                  <input class="slider is-fullwidth" type="range" v-model.number='synthDecay' min="0" max="2" step=".2"
-                    v-on:input="decayActive = true" v-on:mouseup="decayActive = false">
-                </div>
-              </div>
-              <div class="field">
-                <label class="label is-small">Sustain: {{ synthSustain }}</label>
-                <div class="control">
-                  <input class="slider is-fullwidth" type="range" v-model.number='synthSustain' min="0" max="1" step=".1"
-                    v-on:input="sustainActive = true" v-on:mouseup="sustainActive = false">
-                </div>
-              </div>
-              <div class="field">
-                <label class="label is-small">Release: {{ synthRelease }}</label>
-                <div class="control">
-                  <input class="slider is-fullwidth" type="range" v-model.number='synthRelease' min="0" max="5" step=".1"
-                    v-on:input="releaseActive = true" v-on:mouseup="releaseActive = false">
-                </div>
-              </div>
-            </div>
-
-            <!-- ADSR Visualization -->
-            <div class="synth-panel">
-              <h4 class="subtitle is-7">ADSR Visualization</h4>
-              <div class="adsr-display">
-                <pre class="adsr-visual">{{ liveAdsr }}</pre>
-              </div>
-            </div>
-
-            <!-- Test Keys -->
-            <div class="synth-panel">
-              <h4 class="subtitle is-7">Test Keys</h4>
-              <div class="field is-grouped is-grouped-multiline">
-                <div class="control" v-for="note in ['A2', 'B2', 'C3', 'D3', 'E3', 'F3', 'G3']" :key="note">
-                  <button class="button is-small" v-on:mouseup="mouseUp" v-on:mousedown="() => mouseDown(note)">
-                    {{ note.replace('2', '').replace('3', '') }}
-                  </button>
-                </div>
-              </div>
+        <div class="synth" key="synth" v-if='midiOutIndex === "synth"'>
+          <label class="ant-label">attack {{ synthAttack }}
+            <input type="range" v-model.number='synthAttack' min="0" max="2" step=".2"
+              v-on:input="attackActive = true" v-on:mouseup="attackActive = false">
+          </label>
+          <label class="ant-label">decay {{ synthDecay }}
+            <input type="range" v-model.number='synthDecay' min="0" max="2" step=".2"
+              v-on:input="decayActive = true" v-on:mouseup="decayActive = false">
+          </label>
+          <label class="ant-label">sustain {{ synthSustain }}
+            <input type="range" v-model.number='synthSustain' min="0" max="1" step=".1"
+              v-on:input="sustainActive = true" v-on:mouseup="sustainActive = false">
+          </label>
+          <label class="ant-label">release {{ synthRelease }}
+            <input type="range" v-model.number='synthRelease' min="0" max="5" step=".1"
+              v-on:input="releaseActive = true" v-on:mouseup="releaseActive = false">
+          </label>
+          <pre class="adsr-visual" aria-hidden="true">{{ liveAdsr }}</pre>
+          <div class="site-group">
+            <div class="ant-label">try a note</div>
+            <div class="synth-keys">
+              <button type="button" v-for="note in ['A2', 'B2', 'C3', 'D3', 'E3', 'F3', 'G3']" :key="note"
+                v-on:mouseup="mouseUp" v-on:mousedown="() => mouseDown(note)">
+                {{ note.replace('2', '').replace('3', '') }}
+              </button>
             </div>
           </div>
         </div>
-      </div>
-    </div>
 
-    <!-- Main Content -->
-    <div class="main-content">
-      <!-- Drawer Toggle Button (when drawer is closed) -->
-      <button class="floating-drawer-toggle" @click="drawerOpen = true" v-if="!drawerOpen">
-        <span>🎛️</span>
-      </button>
+        <div class="ant-part ant-grille" key="grille" ref="grille"></div>
+        <div class="ant-lamps" key="lamps" ref="lamps"></div>
 
-      <!-- Security Dashboard Button (top right) -->
-      <a class="floating-security-button" href="/security">
-        <span>🔐</span>
-      </a>
-
-      <!-- Centered Twitch Stream -->
-      <div class="stream-container" :class="{ 'drawer-open': drawerOpen }">
-        <div class="stream-wrapper" v-if="!relayMode">
-          <iframe
-            src="https://player.twitch.tv/?channel=auntcolony&parent=localhost&parent=auntcolony.com&parent=www.auntcolony.com&parent=please.nyc&parent=www.please.nyc&muted=true"
-            width="1280"
-            height="720"
-            allowfullscreen>
-          </iframe>
-          <div class="stream-info">
-            <h1 class="stream-title">🎛️ 🐜 Ant Colony MIDI Stream</h1>
-            <p class="stream-subtitle">Live MIDI generated by ant colony sensors</p>
-          </div>
+        <div class="site-group">
+          <div class="ant-label">last notes</div>
+          <p class="notes-empty" key="empty" v-if="!messages.length">Nothing yet. Notes appear when an ant crosses a sensor.</p>
+          <ul class="notes-log" name="list" is="transition-group" tag="ul" key="log" v-if="messages.length">
+            <li v-for='message in messages' v-bind:key="message.id">
+              <span class="ch">ch {{ getChannel(message) }}</span>
+              <span class="cmd">{{ getCommand(message) }}</span>
+              <span>{{ getNote(message) }}</span>
+            </li>
+          </ul>
         </div>
-        
-        <div class="relay-mode-display" v-if="relayMode">
-          <h2 class="title is-3">🎛️ Relay Mode Active</h2>
-          <p class="subtitle is-5">Twitch stream disabled to conserve resources</p>
-          <p class="help">Console: disableRelayMode() to restore stream</p>
+
+        <div class="site-group">
+          <div class="ant-label">entropy hash, punched</div>
+          <div class="ant-part" key="tape" ref="tape"></div>
+          <div class="ant-label" key="hw" v-if="!hashText">Waiting for the next hash. The colony makes one a minute.</div>
+          <div class="ant-dots" key="ht" v-if="hashText">{{ hashText }}</div>
         </div>
       </div>
-    </div>
+    </main>
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/vue/dist/vue.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/tone@14.7.58/build/Tone.min.js"></script>
+  <script src="public/js/antropy-parts.js"></script>
   <script>
     var socket = io();
 
@@ -231,6 +179,9 @@
         midiAccess: null,
         noteMap: ["E2", "F2", "F#2", "G2", "G#2", "A2", "A#2", "B2", "C3", "C#3", "D3", "D#3", "E3", "F3", "F#3", "G3", "G#3", "A3", "A#3", "B3", "C4", "C#4", "D4", "D#4", "E4", "F4", "F#4", "G4", "G#4", "A4", "A#4", "B4", "C5", "C#5", "D5", "D#5", "E5", "F5", "F#5", "G5", "G#5", "A5", "A#5", "B5", "C6", "C#6", "D6", "D#6", "E6", "F6", "F#6", "G6", "G#6", "A6", "A#6", "B6", "C7", "C#7", "D7", "D#7", "E7", "F7", "F#7", "G7", "G#7", "A7", "A#7", "B7", "C8", "C#8", "D8", "D#8", "E8", "F8", "F#8", "G8", "G#8", "A8", "A#8", "B8", "C9", "C#9", "D9", "D#9", "E9", "F9", "F#9", "G9", "G#9"],
         relayMode: false,
+        hashText: '',
+        preferredMidiOut: null, // name fragment to auto-select, e.g. "IAC Driver" (?midi=IAC%20Driver)
+        midiRev: 0,             // bumped when ports connect/disconnect so the lists refresh
         drawerOpen: true  // Default open as requested
       },
       computed: {
@@ -244,6 +195,7 @@
           return inputs;
         },
         outputList() {
+          this.midiRev;
           let outputs = [];
           if (this.midiAccess) {
             this.midiAccess.outputs.forEach(output => {
@@ -253,6 +205,7 @@
           return outputs;
         },
         midiOutput() {
+          this.midiRev;
           if (this.midiAccess) {
             return Array.from(this.midiAccess.outputs.values())[this.midiOutIndex];
           } else {
@@ -392,15 +345,48 @@
             data.id = this.uuidv4();
             this.handleMIDIMessage(data);
             this.messages = [data, ...this.messages.slice(0, 4)];
+            if (this.instrument) this.instrument.midi(data);
+          });
+          socket.on('hash', (hash) => {
+            if (!this.instrument) return;
+            const bits = this.instrument.hash(hash.value);
+            this.hashText = String(hash.value).slice(0, 16) + '  ' + bits + ' bit';
           });
         },
         onMIDISuccess(midiAccess) {
           console.log('MIDI access granted:', midiAccess);
           this.midiAccess = midiAccess;
-          midiAccess.onstatechange = function (e) {
+          midiAccess.onstatechange = (e) => {
             // Print information about the (dis)connected MIDI controller
             console.log(e.port.name, e.port.manufacturer, e.port.state);
+            this.midiRev++;
+            this.autoSelectMidi();
           };
+          this.autoSelectMidi();
+        },
+        // Pick the first output whose name contains preferredMidiOut (case-insensitive).
+        // Set with ?midi=IAC%20Driver (remembered in localStorage); ?midi=off forgets it.
+        autoSelectMidi() {
+          if (this.preferredMidiOut && this.midiAccess && this.midiOutIndex !== 'synth') {
+            const want = this.preferredMidiOut.toLowerCase();
+            const names = Array.from(this.midiAccess.outputs.values()).map(o => o.name);
+            const i = names.findIndex(n => n.toLowerCase().includes(want));
+            if (i !== -1 && Number(this.midiOutIndex) !== i) {
+              this.midiOutIndex = i;
+              console.log('MIDI output auto-selected:', names[i]);
+            } else if (i === -1) {
+              this.midiOutIndex = -1;
+              console.warn('Preferred MIDI output not found:', this.preferredMidiOut, 'available:', names);
+            }
+          }
+          this.updateStatusTitle();
+        },
+        // Mirror state into the tab title so it can be checked from outside the page
+        // (the host launcher reads it): "... | relay | MIDI: IAC Driver Bus 1"
+        updateStatusTitle() {
+          const out = this.midiOutIndex === 'synth' ? 'Web Synth'
+            : (this.midiOutput ? this.midiOutput.name : 'none');
+          document.title = '🎛️🐜 - Aunt Colony' + (this.relayMode ? ' | relay' : '') + ' | MIDI: ' + out;
         },
         onMIDIFailure() {
           console.error('Could not access your MIDI devices.');
@@ -482,6 +468,14 @@
             this.synth.triggerAttack(note, now);
           }
         },
+        framePlayer() {
+          // hose loop around the video; the element only exists outside relay mode
+          this.$nextTick(() => {
+            if (this.$refs.player && !this.$refs.player.querySelector('.ant-frame')) {
+              Antropy.frame(this.$refs.player, { width: 20 });
+            }
+          });
+        },
         enableRelayMode() {
           this.relayMode = true;
           localStorage.setItem('midiRelayMode', 'true');
@@ -493,6 +487,14 @@
         checkRelayModeSettings() {
           // Check URL parameters for relay mode
           const urlParams = new URLSearchParams(window.location.search);
+          const midiParam = urlParams.get('midi');
+          if (midiParam === 'off') {
+            localStorage.removeItem('midiPreferredOut');
+          } else if (midiParam) {
+            localStorage.setItem('midiPreferredOut', midiParam);
+          }
+          this.preferredMidiOut = localStorage.getItem('midiPreferredOut');
+          this.autoSelectMidi();
           if (urlParams.get('relay') === 'true') {
             this.enableRelayMode();
             return;
@@ -502,6 +504,16 @@
             this.enableRelayMode();
           }
         },
+      },
+      mounted() {
+        // the instrument parts draw themselves into these elements and react to socket events
+        this.instrument = new Antropy.Instrument({
+          grille: new Antropy.Grille(this.$refs.grille, 300),
+          scale: new Antropy.Scale(this.$refs.scale, { width: Math.max(320, this.$refs.scale.clientWidth) }),
+          lamps: new Antropy.Lamps(this.$refs.lamps),
+          tape: new Antropy.Tape(this.$refs.tape)
+        });
+        this.framePlayer();
       },
       created() {
         console.log('Vue created - Initial relay mode:', this.relayMode);
@@ -523,7 +535,12 @@
         synthRelease() {
           this.synth.envelope.release = this.synthRelease;
         },
+        midiOutIndex() {
+          this.updateStatusTitle();
+        },
         relayMode(newVal) {
+          this.updateStatusTitle();
+          this.framePlayer();
           if (newVal) {
             document.body.classList.add('relay-mode');
             console.log('🎛️ Relay mode ENABLED - Only MIDI device selection visible');
@@ -563,13 +580,14 @@
     // Console help for relay mode
     console.log(`
 🎛️ MIDI Relay Mode Commands:
-- enableRelayMode()  : Activate relay mode (hide stream, show only MIDI controls)
+- enableRelayMode()  : Activate relay mode (hide the video, keep MIDI running)
 - disableRelayMode() : Deactivate relay mode (restore full interface)
 - toggleRelayMode()  : Toggle between relay and normal mode
 - clearRelayMode()   : Clear saved setting and disable relay mode
 
 �� Advanced Options:
 - URL Parameter: Add ?relay=true to URL to start in relay mode
+- MIDI auto-select: Add ?midi=IAC%20Driver to pick the first matching output (?midi=off to forget)
 - Persistent: Relay mode setting is saved in localStorage
 - Resource Saving: Twitch iframe never loads in relay mode (saves bandwidth!)
 - Default: Starts in normal mode unless explicitly enabled

@@ -468,7 +468,7 @@ void ofApp::update(){
         ofLogError("ofApp::update") << exc.what();
 #endif
     }
-    ofBackground(100, 100, 100);
+    ofBackground(6, 7, 8);
     // Update every enabled camera exactly once per frame, then run CV on the
     // ones flagged for it.
     for (size_t i = 0; i < videos.size(); i++){
@@ -764,7 +764,7 @@ void ofApp::draw(){
                 // transparent and only motion shows, tinted to stand out
                 if (state.diff.isAllocated()) {
                     ofEnableBlendMode(OF_BLENDMODE_ADD);
-                    ofSetColor(255, 160, 0);
+                    ofSetColor(242, 162, 12); // signal amber: anything the ants are doing right now
                     state.diff.draw(0, 0, v.camWidth, v.camHeight);
                     ofEnableBlendMode(OF_BLENDMODE_ALPHA);
                 }
@@ -790,9 +790,9 @@ void ofApp::draw(){
                         unsigned int label = state.contourFinder.getLabel(c);
                         // only draw a line if this is not a new label
                         if(tracker.existsPrevious(label)) {
-                            // use the label to pick a random color
-                            ofSeedRandom(label << 24);
-                            ofSetColor(ofColor::fromHsb(ofRandom(255), 255, 255));
+                            // outlines only, in the same amber as the motion overlay
+                            ofSetColor(242, 162, 12);
+                            ofNoFill();
                             // get the tracked object (cv::Rect) at current and previous position
                             const cv::Rect& previous = tracker.getPrevious(label);
                             const cv::Rect& current = tracker.getCurrent(label);
@@ -801,10 +801,12 @@ void ofApp::draw(){
                             ofVec2f currentPosition(current.x + current.width / 2, current.y + current.height / 2);
                             ofDrawLine(previousPosition, currentPosition);
                             ofDrawRectangle(current.x, current.y, current.width, current.height);
+                            ofFill();
                         }
                         ofPoint center = ofxCv::toOf(state.contourFinder.getCenter(c));
                         label = state.contourFinder.getLabel(c);
                         string msg = ofToString(label) + ":" + ofToString(tracker.getAge(label));
+                        ofSetColor(242, 162, 12);
                         ofDrawBitmapString(msg, center.x + 20, center.y + 20);
                     }
                 }
@@ -858,12 +860,12 @@ void ofApp::draw(){
         s = s.substr(0, s.length()-1);
         ofDrawBitmapString(deltas.str().c_str(), 20+ 450 + 200, (j * 20) + 20);
         for (std::size_t k = 0; k < deviceData[j].numberOfSensors; k++){
-            ofSetColor(255, 255, 255); //white
+            ofSetColor(207, 200, 184); //bone
             ofDrawCircle((k * 25) + 20 + 450 + 200 + 250, (j * 20) + 17, 5); //exterior
-            ofSetColor(0, 0, 0); //black
+            ofSetColor(6, 7, 8); //pit
             ofDrawCircle((k * 25) + 20 + 450 + 200 + 250, (j * 20) + 17, 4); //interior
             if (std::abs(deviceData[j].deltaValues[k]) > 0){
-                ofSetColor(std::abs(deviceData[j].deltaValues[k] * 50), 0, 0);
+                ofSetColor(242, 162, 12, ofClamp(std::abs(deviceData[j].deltaValues[k]) * 50, 0, 255)); //signal
                 ofDrawCircle((k * 25) + 20 + 450 + 200 + 250, (j * 20) + 17, 3); //value
             }
         }
@@ -871,6 +873,9 @@ void ofApp::draw(){
     ofDrawBitmapStringHighlight("FPS: " + std::to_string(ofGetFrameRate()), 20, ofGetHeight() - 20);
     ofDrawBitmapStringHighlight("Frame Number: " + std::to_string(ofGetFrameNum()), 20, ofGetHeight() - 40);
     ofDrawBitmapStringHighlight("Number of Threads: " + std::to_string(oscPlayers.size()), 20, ofGetHeight() - 60);
+    if (!currentHash.empty()) {
+        ofDrawBitmapStringHighlight("Hash: " + currentHash, 20, ofGetHeight() - 80);
+    }
 #if defined(FULLDEBUG) || defined(LOGTIME)
     millisec_since_epoch = duration_cast<milliseconds>(system_clock::now().time_since_epoch()).count();
     cout << "[TIME] End of draw : " << millisec_since_epoch << endl;

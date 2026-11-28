@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Aunt Colony - stream overlay</title>
+  <!--
+    OBS browser source, 1920 x 1080, placed above the desktop app capture.
+    Everything is opaque except the window, which shows the capture underneath.
+
+      /overlay                      default window: 1264 x 948 at 64, 64
+      /overlay?win=64,64,1264,948   move or resize the window (x, y, width, height)
+      /overlay?demo=1               made-up notes for lining things up; labelled on screen
+  -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..600&family=Doto:wght@400..900&display=swap">
+  <link rel="stylesheet" href="public/css/antropy.css">
+  <style>
+    html, body { margin: 0; background: transparent; overflow: hidden; }
+    #stage { position: relative; width: 1920px; height: 1080px; overflow: hidden; }
+    #housing { position: absolute; inset: 0; }
+    #housing svg { display: block; width: 1920px; height: 1080px; }
+    #face {
+      position: absolute; padding: 36px; border-radius: 10px;
+      display: flex; flex-direction: column; gap: 26px;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.7), inset 0 0 0 1px rgba(0,0,0,.14), 0 24px 50px rgba(0,0,0,.6);
+    }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .group { display: flex; flex-direction: column; gap: 6px; }
+    #hash-text { font-size: 15px; color: var(--ink); }
+    #demo { display: none; color: #A3260F; font-weight: 600; }
+    .foot { margin-top: auto; display: flex; justify-content: space-between; }
+  </style>
+</head>
+<body>
+  <div id="stage">
+    <div id="housing"></div>
+    <div id="face" class="ant-face">
+      <div class="row">
+        <p class="ant-mark">aunt colony</p>
+        <div class="row ant-label"><span id="demo">demo data</span><span id="signal-text">no signal</span><span id="signal" class="ant-lamp is-signal"></span></div>
+      </div>
+      <div id="grille" class="ant-part ant-grille"></div>
+      <div class="group"><div class="ant-label">notes sounding</div><div id="scale" class="ant-part"></div></div>
+      <div id="lamps" class="ant-lamps"></div>
+      <div class="group">
+        <div class="row ant-label"><span>entropy hash, punched</span><span id="hash-text" class="ant-dots"></span></div>
+        <div id="tape" class="ant-part"></div>
+        <div id="hash-wait" class="ant-label">Waiting for the next hash. The colony makes one a minute.</div>
+      </div>
+      <div class="foot ant-label"><span>auntcolony.com</span><span>twitch.tv/auntcolony</span></div>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="public/js/antropy-parts.js"></script>
+  <script>
+    (function () {
+      var q = new URLSearchParams(location.search);
+      var w = (q.get('win') || '64,64,1264,948').split(',').map(Number);
+      var win = { x: w[0], y: w[1], w: w[2], h: w[3] };
+      var face = document.getElementById('face');
+      var faceX = win.x + win.w + 48;
+      face.style.left = faceX + 'px';
+      face.style.top = win.y + 'px';
+      face.style.width = (1920 - 64 - faceX) + 'px';
+      face.style.height = win.h + 'px';
+
+      Antropy.housing(document.getElementById('housing'), win, faceX);
+      var instrument = new Antropy.Instrument({
+        grille: new Antropy.Grille(document.getElementById('grille'), 380),
+        scale: new Antropy.Scale(document.getElementById('scale'), { width: 408 }),
+        lamps: new Antropy.Lamps(document.getElementById('lamps')),
+        tape: new Antropy.Tape(document.getElementById('tape'))
+      });
+      function showHash(value) {
+        var bits = instrument.hash(value);
+        document.getElementById('hash-text').textContent = String(value).slice(0, 16) + '  ' + bits + ' bit';
+        document.getElementById('hash-wait').style.display = 'none';
+      }
+      function signal(on) {
+        document.getElementById('signal').classList.toggle('is-lit', on);
+        document.getElementById('signal-text').textContent = on ? 'signal' : 'no signal';
+      }
+
+      if (q.get('demo')) {
+        document.getElementById('demo').style.display = 'inline';
+        signal(true);
+        showHash('9f2c41ab77e0d3c8');
+        setInterval(function () {
+          var ch = Math.floor(Math.random() * 3), note = 42 + Math.floor(Math.random() * 58);
+          instrument.midi({ x: 0x90 + ch, y: note, z: 90 });
+          setTimeout(function () { instrument.midi({ x: 0x80 + ch, y: note, z: 0 }); }, 300 + Math.random() * 2500);
+        }, 700);
+        return;
+      }
+      var socket = io();
+      socket.on('connect', function () { signal(true); });
+      socket.on('disconnect', function () { signal(false); });
+      socket.on('osc', function (msg) { instrument.midi(msg); });
+      socket.on('hash', function (h) { showHash(h.value); });
+    })();
+  </script>
+</body>
+</html>

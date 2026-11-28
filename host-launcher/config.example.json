@@ -1,0 +1,13 @@
+{
+  "site_url": "https://auntcolony.com/",
+  "midi_output": "IAC Driver",
+  "browser": "Google Chrome",
+  "desktop_app": "",
+  "logic_project": "",
+  "obs": {
+    "capture_input": "",
+    "capture_mode": "window",
+    "start_stream": true,
+    "overlay_url": ""
+  }
+}
