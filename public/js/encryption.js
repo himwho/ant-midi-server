@@ -456,7 +456,7 @@ if (typeof io !== 'undefined') {
     
     socket.on('hash', (hashData) => {
         // Update with received hash data
-        window.antCrypt.updateHash(hashData.hash || hashData, null);
+        window.antCrypt.updateHash(hashData.value || hashData.hash || hashData, null);
     });
 }
 

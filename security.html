@@ -1,326 +1,105 @@
 <!doctype html>
-<html>
+<html lang="en">
 
 <head>
-  <title>🔐🐜 - Ant Colony Security Dashboard</title>
-  <meta http-equiv="content-type" content="text/html; charset=utf-8" />
-  <link rel="stylesheet" type="text/css" href="public/css/main.css">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bulma@0.9.0/css/bulma.min.css">
-  <style>
-    .security-dashboard {
-      background: linear-gradient(135deg, #1a1a2e, #16213e, #0f3460);
-      min-height: 100vh;
-      color: #fff;
-    }
-    
-    .hash-display {
-      font-family: 'Courier New', monospace;
-      background: rgba(0, 0, 0, 0.3);
-      border: 2px solid #00ff88;
-      border-radius: 8px;
-      padding: 20px;
-      margin: 20px 0;
-      box-shadow: 0 0 20px rgba(0, 255, 136, 0.3);
-    }
-    
-    .hash-value {
-      font-size: 1.2em;
-      word-break: break-all;
-      color: #00ff88;
-      text-shadow: 0 0 10px rgba(0, 255, 136, 0.5);
-    }
-    
-    .sensor-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-      gap: 20px;
-      margin: 20px 0;
-    }
-    
-    .sensor-card {
-      background: rgba(255, 255, 255, 0.1);
-      border-radius: 12px;
-      padding: 20px;
-      border: 1px solid rgba(255, 255, 255, 0.2);
-      backdrop-filter: blur(10px);
-    }
-    
-    .activity-meter {
-      height: 20px;
-      background: linear-gradient(90deg, #ff4757, #ffa502, #2ed573);
-      border-radius: 10px;
-      margin: 10px 0;
-      position: relative;
-      overflow: hidden;
-    }
-    
-    .activity-level {
-      height: 100%;
-      background: rgba(255, 255, 255, 0.8);
-      border-radius: 10px;
-      transition: width 0.3s ease;
-    }
-    
-    .cv-feed {
-      background: rgba(0, 0, 0, 0.5);
-      border-radius: 8px;
-      padding: 15px;
-      margin: 20px 0;
-      max-height: 200px;
-      overflow-y: auto;
-    }
-    
-    .cv-note {
-      padding: 5px 0;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-      font-family: monospace;
-    }
-    
-    .hash-history {
-      max-height: 300px;
-      overflow-y: auto;
-      background: rgba(0, 0, 0, 0.3);
-      border-radius: 8px;
-      padding: 15px;
-    }
-    
-    .hash-entry {
-      padding: 8px;
-      margin: 5px 0;
-      background: rgba(255, 255, 255, 0.05);
-      border-radius: 4px;
-      font-family: monospace;
-      font-size: 0.9em;
-    }
-    
-    .timestamp {
-      color: #74b9ff;
-      font-size: 0.8em;
-    }
-    
-    .security-stats {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-      gap: 15px;
-      margin: 20px 0;
-    }
-    
-    .stat-card {
-      background: rgba(255, 255, 255, 0.1);
-      padding: 15px;
-      border-radius: 8px;
-      text-align: center;
-    }
-    
-    .stat-value {
-      font-size: 2em;
-      font-weight: bold;
-      color: #00ff88;
-    }
-    
-    .pulse {
-      animation: pulse 2s infinite;
-    }
-    
-    @keyframes pulse {
-      0% { opacity: 1; }
-      50% { opacity: 0.5; }
-      100% { opacity: 1; }
-    }
-    
-    .matrix-bg {
-      position: fixed;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      z-index: -1;
-      opacity: 0.1;
-    }
-  </style>
+  <title>Entropy and encryption - Aunt Colony</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..600&family=Doto:wght@400..900&display=swap">
+  <link rel="stylesheet" href="public/css/antropy.css">
 </head>
 
-<body class="security-dashboard">
-  <canvas class="matrix-bg" id="matrixCanvas"></canvas>
-  
-  <div id="securityApp">
-    <section class="section">
-      <div class="container">
-        <h1 class="title has-text-white">
-          🔐 Ant Colony Security Dashboard 🐜
-        </h1>
-        <div class="field is-grouped" style="margin-bottom: 20px;">
-          <p class="control">
-            <a class="button is-small is-light" href="/">
-              ← Back to Main Dashboard
-            </a>
-          </p>
-        </div>
-        
-        <div class="columns">
-          <div class="column is-8">
-            <div class="hash-display">
-              <h2 class="subtitle has-text-white">Current Security Hash</h2>
-              <div class="hash-value pulse" id="currentHash">
-                {{ currentSecurityHash }}
-              </div>
-              <p class="timestamp">
-                Generated: {{ new Date(lastHashUpdate).toLocaleString() }}
-              </p>
-              <p class="has-text-info">
-                Next update in: {{ Math.ceil((1000 - (Date.now() - lastHashUpdate) % 1000) / 1000) }}s
-              </p>
-            </div>
-            
-            <div class="security-stats">
-              <div class="stat-card">
-                <div class="stat-value">{{ totalHashesGenerated }}</div>
-                <p>Total Hashes</p>
-              </div>
-              <div class="stat-card">
-                <div class="stat-value">{{ activeSensors }}</div>
-                <p>Active Sensors</p>
-              </div>
-              <div class="stat-card">
-                <div class="stat-value">{{ cvNotesCount }}</div>
-                <p>CV Notes</p>
-              </div>
-              <div class="stat-card">
-                <div class="stat-value">{{ securityLevel }}</div>
-                <p>Security Level</p>
-              </div>
-            </div>
-            
-            <div class="sensor-grid">
-              <div class="sensor-card" v-for="sensor in sensorData" :key="sensor.id">
-                <h3 class="subtitle has-text-white">{{ sensor.name }}</h3>
-                <div class="activity-meter">
-                  <div class="activity-level" :style="{ width: sensor.activity + '%' }"></div>
-                </div>
-                <p>Activity: {{ sensor.activity.toFixed(1) }}%</p>
-                <p>Last Reading: {{ sensor.lastValue }}</p>
-                <p class="timestamp">{{ new Date(sensor.timestamp).toLocaleTimeString() }}</p>
-              </div>
-            </div>
-          </div>
-          
-          <div class="column is-4">
-            <div class="box" style="background: rgba(255, 255, 255, 0.1); border: none;">
-              <h3 class="subtitle has-text-white">CV Feed Notes</h3>
-              <div class="cv-feed">
-                <div class="cv-note" v-for="note in cvNotes.slice(0, 10)" :key="note.id">
-                  <span class="timestamp">{{ new Date(note.timestamp).toLocaleTimeString() }}</span>
-                  <br>{{ note.content }}
-                </div>
-              </div>
-            </div>
-            
-            <div class="box" style="background: rgba(255, 255, 255, 0.1); border: none;">
-              <h3 class="subtitle has-text-white">Hash History</h3>
-              <div class="hash-history">
-                <div class="hash-entry" v-for="hash in hashHistory.slice(0, 20)" :key="hash.timestamp">
-                  <div class="timestamp">{{ new Date(hash.timestamp).toLocaleString() }}</div>
-                  <div style="font-size: 0.8em; color: #ddd;">{{ hash.value.substring(0, 32) }}...</div>
-                </div>
-              </div>
-            </div>
-          </div>
+<body class="site ant-face entropy">
+  <div class="site-wrap">
+    <!-- Everything in this section comes from the server's socket: nothing is generated here. -->
+    <section class="panel" aria-labelledby="h-colony">
+      <div class="site-head">
+        <h2 id="h-colony">Colony hash</h2>
+        <div class="panel-tools">
+          <a href="/">Watch the colony</a>
+          <div class="ant-lamp-row"><span id="signalText">no signal</span><span id="signal" class="ant-lamp is-signal"></span></div>
         </div>
       </div>
+      <div class="split">
+        <div>
+          <div class="ant-label">latest hash, one hole per set bit</div>
+          <div id="tape" class="ant-part"></div>
+          <div id="colonyHash" class="hash-now" aria-live="polite"></div>
+          <p id="colonyStatus" class="ant-label">No hash yet. One arrives each minute while the colony's computer is running.</p>
+        </div>
+        <div>
+          <div class="ant-label">notes sounding</div>
+          <div id="scale" class="ant-part"></div>
+          <dl class="figures">
+            <div><dt>hashes this visit</dt><dd id="figCount">0</dd></div>
+            <div><dt>bits received</dt><dd id="figBits">0</dd></div>
+            <div><dt>set bits, a fair coin gives 50%</dt><dd id="figOnes">-</dd></div>
+          </dl>
+        </div>
+      </div>
+      <div class="site-group">
+        <h3>Received this visit</h3>
+        <ol id="colonyLog" class="hash-log">
+          <li class="ant-label">Nothing yet.</li>
+        </ol>
+      </div>
     </section>
-  </div>
 
-  <div class="encryption-section" style="clear:both; padding: 20px;">
-    <section class="section">
+    <section class="panel encryption-section" aria-labelledby="h-lock">
       <div class="container">
-        <h2 class="title">🔒 Ant Colony Encryption</h2>
-        
-        <div class="columns">
-          <div class="column">
-            <div class="box">
-              <h3 class="subtitle">Encrypt File</h3>
-              <div class="field">
-                <div class="file has-name">
-                  <label class="file-label">
-                    <input class="file-input" type="file" id="fileToEncrypt">
-                    <span class="file-cta">
-                      <span class="file-label">Choose file...</span>
-                    </span>
-                    <span class="file-name" id="encryptFileName">
-                      No file selected
-                    </span>
-                  </label>
-                </div>
-              </div>
-              <button class="button is-primary" id="encryptButton" disabled>
-                Encrypt with Current Hash
-              </button>
+        <h2 id="h-lock">Lock a file</h2>
+
+        <!-- Vue (security-dashboard.js) fills this block -->
+        <div id="securityApp" class="site-group">
+          <div class="ant-label">key for this second</div>
+          <div id="currentHash" class="hash-now">{{ currentSecurityHash }}</div>
+          <p class="ant-label">Made in this browser from its random number generator, the clock and recent colony notes. It changes every second and never leaves this page.</p>
+        </div>
+
+        <div class="split">
+          <div class="card">
+            <h3>Encrypt</h3>
+            <label class="ant-file">
+              <input type="file" id="fileToEncrypt">
+              <span class="pick">Choose a file</span>
+              <span class="name" id="encryptFileName">No file selected</span>
+            </label>
+            <button type="button" class="primary" id="encryptButton" disabled>Encrypt with this second's key</button>
+          </div>
+
+          <div class="card">
+            <h3>Decrypt</h3>
+            <label class="ant-file">
+              <input type="file" id="fileToDecrypt">
+              <span class="pick">Choose an encrypted file</span>
+              <span class="name" id="decryptFileName">No file selected</span>
+            </label>
+            <div class="site-group">
+              <label class="ant-label" for="decryptHashInput">hash it was encrypted with</label>
+              <input type="text" id="decryptHashInput" autocomplete="off" spellcheck="false" placeholder="64 characters, 0-9 and a-f">
+              <p class="ant-label">Leave empty only for a file encrypted in this tab in the last few minutes.</p>
             </div>
-          </div>
-
-          <div class="column">
-            <div class="box">
-              <h3 class="subtitle">Decrypt File</h3>
-              <div class="field">
-                <div class="file has-name">
-                  <label class="file-label">
-                    <input class="file-input" type="file" id="fileToDecrypt">
-                    <span class="file-cta">
-                      <span class="file-label">Choose encrypted file...</span>
-                    </span>
-                    <span class="file-name" id="decryptFileName">
-                      No file selected
-                    </span>
-                  </label>
-                </div>
-              </div>
-              <div class="field">
-                <label class="label">Decryption Hash (optional)</label>
-                <div class="control">
-                  <input class="input" type="text" id="decryptHashInput" placeholder="Paste hash here or leave empty to auto-detect">
-                </div>
-                <p class="help">If provided, this hash will be used instead of timestamp-based lookup</p>
-              </div>
-              <button class="button is-info" id="decryptButton" disabled>
-                Decrypt File
-              </button>
-            </div>
+            <button type="button" class="primary" id="decryptButton" disabled>Decrypt file</button>
           </div>
         </div>
 
-        <div class="content">
-          <div class="notification is-info is-light">
-            <h4>How it works:</h4>
-            <ol>
-              <li>Every second, a new encryption hash is generated based on the ant colony's activity</li>
-              <li>Files are encrypted using the current hash when you click "Encrypt"</li>
-              <li>To decrypt, you can either:
-                <ul>
-                  <li><strong>Auto-detect:</strong> Use files with timestamps in the filename</li>
-                  <li><strong>Manual hash:</strong> Paste the exact hash used for encryption</li>
-                  <li><strong>Timestamp lookup:</strong> Enter the encryption timestamp manually</li>
-                </ul>
-              </li>
-              <li>Hashes are stored for approximately 16 hours for automatic lookup</li>
-              <li>Share both the encrypted file AND either the hash or timestamp for others to decrypt</li>
-            </ol>
-          </div>
+        <div class="site-group">
+          <h3>How it works</h3>
+          <ol class="steps">
+            <li>Choose a file and encrypt it. The page locks it with AES-GCM, using the key shown above at that moment, and downloads the result as a .ant file.</li>
+            <li>Keep the hash. It is listed below and it is the only thing that opens the file later.</li>
+            <li>To decrypt, choose the .ant file and paste the hash. Anyone you send the file to needs the hash as well.</li>
+          </ol>
+          <p class="ant-label">Your file is never uploaded. The records below are stored in this browser, hashes included, so clear them on a shared computer.</p>
         </div>
 
-        <div class="current-hash">
-          <p>Current Hash: <code id="currentHashDisplay">Loading...</code></p>
-          <p>Updated: <span id="currentHashTimestamp">Loading...</span></p>
-        </div>
-
-        <!-- Encryption Records Section -->
-        <div class="box" style="margin-top: 20px;">
-          <h3 class="subtitle">🗂️ Encryption Records</h3>
-          <div id="encryptionRecords" style="max-height: 300px; overflow-y: auto;">
-            <p class="has-text-grey">No encryption records yet...</p>
+        <div class="site-group">
+          <div class="site-head">
+            <h3>Files encrypted in this browser</h3>
+            <button type="button" class="small-button" id="clearRecordsButton">Clear records</button>
           </div>
-          <button class="button is-small is-warning" id="clearRecordsButton">
-            Clear Records
-          </button>
+          <ul id="encryptionRecords" class="records"></ul>
         </div>
       </div>
     </section>
@@ -328,76 +107,66 @@
 
   <script src="/socket.io/socket.io.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/vue/dist/vue.js"></script>
+  <script src="public/js/antropy-parts.js"></script>
   <script src="public/js/encryption.js"></script>
   <script src="public/js/security-dashboard.js"></script>
   <script src="public/js/encryption-ui.js"></script>
-  
+
   <script>
-    // Matrix rain effect
-    const canvas = document.getElementById('matrixCanvas');
-    const ctx = canvas.getContext('2d');
-    
-    canvas.width = window.innerWidth;
-    canvas.height = window.innerHeight;
-    
-    const matrix = "ABCDEFGHIJKLMNOPQRSTUVWXYZ123456789@#$%^&*()*&^%+-/~{[|`]}";
-    const matrixArray = matrix.split("");
-    
-    const fontSize = 10;
-    const columns = canvas.width / fontSize;
-    
-    const drops = [];
-    for(let x = 0; x < columns; x++) {
-      drops[x] = 1;
-    }
-    
-    function drawMatrix() {
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.04)';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      
-      ctx.fillStyle = '#00ff88';
-      ctx.font = fontSize + 'px arial';
-      
-      for(let i = 0; i < drops.length; i++) {
-        const text = matrixArray[Math.floor(Math.random() * matrixArray.length)];
-        ctx.fillText(text, i * fontSize, drops[i] * fontSize);
-        
-        if(drops[i] * fontSize > canvas.height && Math.random() > 0.975) {
-          drops[i] = 0;
-        }
-        drops[i]++;
+    // Colony hash section: driven only by the server's 'hash' and 'osc' events.
+    (function () {
+      var $ = function (id) { return document.getElementById(id); };
+      var tape = new Antropy.Tape($('tape'));
+      var scale = new Antropy.Scale($('scale'), { width: Math.max(320, $('scale').clientWidth) });
+      var instrument = new Antropy.Instrument({ scale: scale });
+      var count = 0, bits = 0, ones = 0;
+
+      function time(ms) { return new Date(ms).toLocaleTimeString(); }
+
+      function addToLog(value, when) {
+        var log = $('colonyLog');
+        if (count === 1) log.textContent = '';
+        var li = document.createElement('li');
+        var t = document.createElement('span');
+        t.className = 'ant-label';
+        t.textContent = time(when);
+        var code = document.createElement('code');
+        code.textContent = value;
+        var copy = document.createElement('button');
+        copy.type = 'button';
+        copy.textContent = 'Copy';
+        copy.addEventListener('click', function () {
+          navigator.clipboard.writeText(value).then(
+            function () { copy.textContent = 'Copied'; setTimeout(function () { copy.textContent = 'Copy'; }, 1500); },
+            function () { copy.textContent = 'Could not copy'; });
+        });
+        li.appendChild(t); li.appendChild(code); li.appendChild(copy);
+        log.insertBefore(li, log.firstChild);
+        while (log.children.length > 60) log.removeChild(log.lastChild);
       }
-    }
-    
-    setInterval(drawMatrix, 35);
-    
-    window.addEventListener('resize', () => {
-      canvas.width = window.innerWidth;
-      canvas.height = window.innerHeight;
-    });
-    
-    // Update hash display elements
-    function updateHashDisplay() {
-      if (window.securityApp && window.securityApp.currentSecurityHash) {
-        const hashDisplay = document.getElementById('currentHashDisplay');
-        const timestampDisplay = document.getElementById('currentHashTimestamp');
-        
-        if (hashDisplay) {
-          hashDisplay.textContent = window.securityApp.currentSecurityHash;
-        }
-        
-        if (timestampDisplay) {
-          timestampDisplay.textContent = new Date(window.securityApp.lastHashUpdate).toLocaleString();
-        }
+
+      var socket = io();
+      function signal(on) {
+        $('signal').classList.toggle('is-lit', on);
+        $('signalText').textContent = on ? 'signal' : 'no signal';
       }
-    }
-    
-    // Update hash display every second
-    setInterval(updateHashDisplay, 1000);
-    
-    // Initial update after a short delay to ensure Vue app is loaded
-    setTimeout(updateHashDisplay, 2000);
+      socket.on('connect', function () { signal(true); });
+      socket.on('disconnect', function () { signal(false); });
+      socket.on('osc', function (msg) { instrument.midi(msg); });
+      socket.on('hash', function (h) {
+        var value = String(h.value), when = h.timestamp || Date.now();
+        var b = Antropy.bitsOf(value);
+        count++; bits += b.length; ones += b.split('1').length - 1;
+        tape.set(value);
+        $('colonyHash').textContent = value;
+        $('colonyStatus').textContent = 'Arrived ' + time(when) + ', ' + b.length + ' bits.';
+        $('figCount').textContent = count;
+        $('figBits').textContent = bits;
+        $('figOnes').textContent = bits ? (100 * ones / bits).toFixed(1) + '%' : '-';
+        addToLog(value, when);
+      });
+    })();
   </script>
 </body>
 
-</html> 
+</html>

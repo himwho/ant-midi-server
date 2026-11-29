@@ -100,3 +100,61 @@
   .ant-lit { animation-duration: 2.4s; animation-timing-function: step-end; }
   .ant-needle, .list-enter-active { transition: none; }
 }
+
+/* ---- entropy and encryption page ---- */
+.entropy .ant-mark { color: var(--ink); text-decoration: none; }
+.page-title { margin: 8px 0 0; font-size: clamp(30px, 4vw, 44px); font-weight: 500; font-stretch: 112%; letter-spacing: -0.01em; line-height: 1.1; }
+.panel { display: flex; flex-direction: column; gap: 22px; padding-top: 28px; border-top: 1px solid #A8A395; }
+.site-wrap > .panel:first-child { border-top: 0; padding-top: 0; }
+.panel-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 28px; }
+.panel h2 { margin: 0; font-size: 24px; font-weight: 500; font-stretch: 112%; }
+.panel h3 { margin: 0; font-size: 17px; font-weight: 600; }
+.panel p { margin: 0; font-size: 17px; line-height: 1.45; max-width: 64ch; }
+.panel p.ant-label { font-size: 14px; }
+.panel .container { display: flex; flex-direction: column; gap: 22px; }
+.split { display: flex; flex-wrap: wrap; gap: 28px 44px; align-items: flex-start; }
+.split > * { flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+.hash-now { font-family: var(--dots); font-weight: 900; font-size: 20px; line-height: 1.3; word-break: break-all; min-height: 1.3em; }
+.figures { display: flex; flex-wrap: wrap; gap: 8px 36px; margin: 0; }
+.figures div { display: flex; flex-direction: column; gap: 2px; }
+.figures dt { font-size: 13px; font-stretch: 118%; letter-spacing: 0.04em; color: var(--label); }
+.figures dd { margin: 0; font-family: var(--dots); font-weight: 900; font-size: 26px; }
+.hash-log { margin: 0; padding: 0; list-style: none; max-height: 260px; overflow-y: auto; }
+.hash-log li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; padding: 8px 0; border-top: 1px solid #C9C4B6; }
+.hash-log code { font-family: var(--dots); font-weight: 900; font-size: 16px; word-break: break-all; flex: 1 1 240px; }
+.site .small-button, .record-actions button, .hash-log button { min-height: 44px; font-size: 15px; padding: 0 14px; }
+
+.card { padding: 22px; border: 1px solid #A8A395; border-radius: 10px; }
+.site input[type=text] {
+  font: inherit; font-size: 16px; color: var(--ink); width: 100%; box-sizing: border-box;
+  min-height: 48px; padding: 0 14px; background: #F4F2EA; border: 1px solid #6F6B60; border-radius: 6px;
+}
+.ant-file { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; cursor: pointer; }
+.ant-file input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.ant-file .pick { display: inline-flex; align-items: center; min-height: 48px; padding: 0 16px; background: #F4F2EA; border: 1px solid #6F6B60; border-radius: 24px; font-size: 17px; }
+.ant-file:focus-within .pick { outline: 2px solid var(--needle); outline-offset: 2px; }
+.ant-file .name { font-size: 15px; color: var(--label); word-break: break-all; }
+.site button:disabled { color: #8E897C; border-color: #B9B4A6; background: transparent; cursor: default; }
+.site button.primary:not(:disabled) { background: var(--ink); color: #F4F2EA; border-color: var(--ink); }
+.site button.primary:not(:disabled):hover { background: #33322E; }
+.steps { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 8px; font-size: 17px; line-height: 1.45; max-width: 64ch; }
+
+.records { margin: 0; padding: 0; list-style: none; }
+.record { display: flex; flex-wrap: wrap; gap: 10px 28px; align-items: center; padding: 14px 0; border-top: 1px solid #C9C4B6; }
+.record-file, .record-key { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.record-file { flex: 1 1 200px; word-break: break-all; }
+.record-key { flex: 2 1 320px; }
+.record-key code { font-size: 15px; word-break: break-all; }
+.record-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* messages built by encryption-ui.js (it uses these class names) */
+.entropy .notification {
+  box-sizing: border-box; padding: 16px 18px; border-radius: 10px; font-size: 16px; line-height: 1.4;
+  background: var(--ink); color: #EDEAE1; box-shadow: 0 14px 34px rgba(0, 0, 0, 0.35);
+}
+.entropy .notification.is-error, .entropy .notification.is-warning { border-left: 6px solid var(--signal); }
+.entropy .notification h5 { margin: 0 0 6px; font-size: 17px; }
+.entropy .notification pre { background: rgba(255, 255, 255, 0.1) !important; color: inherit; overflow: auto; }
+.entropy .notification p { color: inherit !important; }
+.entropy .notification .delete { float: right; margin: -4px -6px 6px 12px; min-height: 36px; font-size: 14px; padding: 0 12px; background: transparent; color: #EDEAE1; border-color: #8E897C; }
+.entropy .notification .button { margin: 4px 6px 4px 0; }

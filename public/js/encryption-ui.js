@@ -181,7 +181,7 @@ class EncryptionUI {
             // Create a manual download button as backup
             const manualDownloadBtn = document.createElement('button');
             manualDownloadBtn.className = 'button is-primary';
-            manualDownloadBtn.innerHTML = `📥 Download ${originalName}`;
+            manualDownloadBtn.innerHTML = `Download ${this.escapeHtml(originalName)}`;
             manualDownloadBtn.onclick = () => {
                 link.click();
                 manualDownloadBtn.remove();
@@ -208,7 +208,7 @@ class EncryptionUI {
                         
                         // Also show browser-specific instructions
                         setTimeout(() => {
-                            this.showNotification('💡 If download didn\'t work: Use the manual download buttons in the blue section below, or check browser permissions.', 'warning');
+                            this.showNotification('If download didn\'t work: Use the manual download buttons in the blue section below, or check browser permissions.', 'warning');
                         }, 3000);
                     }, 1000);
                 } catch (error) {
@@ -283,52 +283,42 @@ class EncryptionUI {
         if (!container) return;
 
         if (this.encryptionRecords.length === 0) {
-            container.innerHTML = '<p class="has-text-grey">No encryption records yet...</p>';
+            container.innerHTML = '<li class="ant-label">Nothing yet. Each file you encrypt is listed here with the hash that opens it.</li>';
             return;
         }
 
         const recordsHTML = this.encryptionRecords.map(record => `
-            <div class="box" style="margin-bottom: 10px; padding: 15px; background: rgba(255, 255, 255, 0.05);">
-                <div class="columns is-mobile">
-                    <div class="column">
-                        <p><strong>📁 ${record.originalFileName}</strong></p>
-                        <p class="is-size-7 has-text-grey">Encrypted: ${record.dateCreated}</p>
-                        <p class="is-size-7 has-text-grey">Size: ${this.formatFileSize(record.fileSize)}</p>
-                    </div>
-                    <div class="column">
-                        <p class="is-size-7"><strong>🔐 Hash:</strong></p>
-                        <code class="is-size-7" style="word-break: break-all;">${record.hash.substring(0, 32)}...</code>
-                        <p class="is-size-7"><strong>⏰ Timestamp:</strong> ${record.timestamp}</p>
-                    </div>
-                    <div class="column is-narrow">
-                        <button class="button is-small is-info" onclick="encryptionUI.copyDecryptionInfo('${record.hash}', ${record.timestamp})">
-                            📋 Copy Info
-                        </button>
-                        <button class="button is-small is-primary" onclick="encryptionUI.copyHashOnly('${record.hash}')">
-                            🔐 Copy Hash
-                        </button>
-                        <button class="button is-small is-danger" onclick="encryptionUI.deleteRecord(${record.id})">
-                            🗑️
-                        </button>
-                    </div>
+            <li class="record">
+                <div class="record-file">
+                    <strong>${this.escapeHtml(record.originalFileName)}</strong>
+                    <span class="ant-label">${this.escapeHtml(record.dateCreated)}, ${this.formatFileSize(record.fileSize)}</span>
                 </div>
-            </div>
+                <div class="record-key">
+                    <code class="ant-dots">${record.hash}</code>
+                    <span class="ant-label">time stamp ${record.timestamp}</span>
+                </div>
+                <div class="record-actions">
+                    <button type="button" onclick="encryptionUI.copyHashOnly('${record.hash}')">Copy hash</button>
+                    <button type="button" onclick="encryptionUI.copyDecryptionInfo('${record.hash}', ${record.timestamp})">Copy hash and time</button>
+                    <button type="button" onclick="encryptionUI.deleteRecord(${record.id})">Delete record</button>
+                </div>
+            </li>
         `).join('');
 
         container.innerHTML = recordsHTML;
     }
 
     copyDecryptionInfo(hash, timestamp) {
-        const info = `🔐 Ant Colony Decryption Info:
+        const info = `Ant Colony Decryption Info:
 
 Hash: ${hash}
 Timestamp: ${timestamp}
 Date: ${new Date(timestamp).toLocaleString()}
 
-📋 Quick Copy (Hash Only):
+Quick Copy (Hash Only):
 ${hash}
 
-💡 Instructions:
+Instructions:
 1. Share the encrypted file (.ant) with someone
 2. Also share this hash with them
 3. They can paste the hash in the "Decryption Hash" field
@@ -394,7 +384,8 @@ ${hash}
     showNotification(message, type = 'info') {
         // Create notification element
         const notification = document.createElement('div');
-        notification.className = `notification is-${type} is-light`;
+        notification.className = `notification is-${type}`;
+        notification.setAttribute('role', type === 'error' ? 'alert' : 'status');
         notification.style.cssText = `
             position: fixed;
             top: 20px;
@@ -405,7 +396,7 @@ ${hash}
         `;
         
         notification.innerHTML = `
-            <button class="delete"></button>
+            <button type="button" class="delete" aria-label="Close">Close</button>
             ${message}
         `;
 
@@ -440,8 +431,8 @@ ${hash}
                 const previewDiv = document.createElement('div');
                 previewDiv.className = 'notification is-success';
                 previewDiv.innerHTML = `
-                    <button class="delete"></button>
-                    <h5><strong>📄 Decrypted File Preview: ${originalName}</strong></h5>
+                    <button type="button" class="delete" aria-label="Close">Close</button>
+                    <h5><strong>Decrypted file preview: ${this.escapeHtml(originalName)}</strong></h5>
                     <pre style="background: rgba(0,0,0,0.1); padding: 10px; border-radius: 4px; margin-top: 10px; white-space: pre-wrap; font-size: 0.9em;">${this.escapeHtml(preview)}</pre>
                     <p style="margin-top: 10px;"><em>File size: ${this.formatFileSize(decryptedBlob.size)}</em></p>
                 `;
@@ -487,22 +478,22 @@ ${hash}
         statusDiv.id = 'downloadStatus';
         statusDiv.className = 'notification is-info';
         statusDiv.innerHTML = `
-            <button class="delete"></button>
-            <h5><strong>📥 Download Ready: ${originalName}</strong></h5>
+            <button type="button" class="delete" aria-label="Close">Close</button>
+            <h5><strong>Ready to download: ${this.escapeHtml(originalName)}</strong></h5>
             <p>Your decrypted file is ready for download.</p>
             <div style="margin-top: 15px;">
                 <button class="button is-primary" id="manualDownloadBtn">
-                    📥 Download ${originalName}
+                    Download ${this.escapeHtml(originalName)}
                 </button>
                 <button class="button is-light" id="saveAsBtn">
-                    💾 Save As...
+                    Save As...
                 </button>
                 <button class="button is-info" id="copyContentBtn" style="display: none;">
-                    📋 Copy Content
+                    Copy Content
                 </button>
             </div>
             <p style="margin-top: 10px; font-size: 0.9em; color: #666;">
-                💡 If the download doesn't start automatically, use the buttons above.
+                If the download doesn't start automatically, use the buttons above.
             </p>
         `;
         
@@ -650,4 +641,4 @@ document.addEventListener('DOMContentLoaded', () => {
     window.encryptionUI = new EncryptionUI();
 });
 
-console.log('🔐 Encryption UI initialized'); 
+console.log('Encryption UI initialized'); 

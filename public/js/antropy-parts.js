@@ -207,17 +207,19 @@
     };
   }
 
+  // A hash string as bits: hex digits give four bits each, anything else eight per character.
+  function bitsOf(str) {
+    var hex = /^[0-9a-f]+$/i.test(str), out = '';
+    for (var i = 0; i < str.length; i++) {
+      out += hex ? ('000' + parseInt(str[i], 16).toString(2)).slice(-4)
+                 : ('0000000' + (str.charCodeAt(i) & 255).toString(2)).slice(-8);
+    }
+    return out.slice(0, 256);
+  }
+
   // The current hash as punched tape: one hole per set bit, 32 bits to a row.
   function Tape(target) {
     var svg = svgIn(target, 400, 48, 'The current entropy hash as punched holes');
-    function bitsOf(str) {
-      var hex = /^[0-9a-f]+$/i.test(str), out = '';
-      for (var i = 0; i < str.length; i++) {
-        out += hex ? ('000' + parseInt(str[i], 16).toString(2)).slice(-4)
-                   : ('0000000' + (str.charCodeAt(i) & 255).toString(2)).slice(-8);
-      }
-      return out.slice(0, 256);
-    }
     function draw(bits, rows) {
       svg.textContent = '';
       svg.setAttribute('viewBox', '0 0 400 ' + rows * 12);
@@ -254,5 +256,5 @@
   }
 
   global.Antropy = { frame: frame, housing: housing, Grille: Grille, Scale: Scale, Lamps: Lamps,
-    Tape: Tape, Instrument: Instrument, noteName: noteName };
+    Tape: Tape, Instrument: Instrument, noteName: noteName, bitsOf: bitsOf };
 })(window);
